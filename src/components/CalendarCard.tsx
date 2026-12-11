@@ -6,9 +6,9 @@ import { useGoogleCalendar } from '../lib/useGoogleCalendar';
 import { deleteGoogleEvent, eventStart, occursOn, saveGoogleEvent, type GoogleEvent } from '../lib/googleCalendar';
 import GlassCard from './GlassCard';
 
-type Props = { events: EventRow[]; add: (day: string, time: string, title: string) => Promise<void>; remove: (id: string) => Promise<void> };
+type Props = { onGoogleEvents?: (events: GoogleEvent[]) => void; events: EventRow[]; add: (day: string, time: string, title: string) => Promise<void>; remove: (id: string) => Promise<void> };
 
-export default function CalendarCard({ events, add, remove }: Props) {
+export default function CalendarCard({ events, add, remove, onGoogleEvents }: Props) {
   const { t, locale } = useI18n();
   const [view, setView] = useState(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), 1); });
   const [sel, setSel] = useState(iso(new Date()));
@@ -32,6 +32,7 @@ export default function CalendarCard({ events, add, remove }: Props) {
     if (!google.token) { setTargetGoogle(false); setEditing(undefined); }
   }, [google.token]);
 
+  useEffect(() => { onGoogleEvents?.(google.events); }, [google.events, onGoogleEvents]);
   const dow = days.slice(0, 7).map(d => d.toLocaleDateString(locale, { weekday: 'short' }).slice(0, 2));
   const withEvents = new Set(events.map(e => e.day));
   const today = iso(new Date());
@@ -68,6 +69,7 @@ export default function CalendarCard({ events, add, remove }: Props) {
 
   return (
     <GlassCard id="calendar" title={t('calendar')} wide>
+      {!google.enabled && <p role="status">Google Calendar: OAuth client not configured. <a href="https://calendar.google.com" target="_blank" rel="noopener noreferrer">Google Calendar ↗</a></p>}
       {google.enabled && <div className="bar">
         {google.token ? <>
           <button type="button" onClick={google.refresh} disabled={busy}>{t('googleRefresh')}</button>
