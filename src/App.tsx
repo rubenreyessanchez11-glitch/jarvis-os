@@ -158,11 +158,28 @@ function CommandDeck(){
  const [theme,T]=useState(()=>localStorage.getItem('jarvis-theme')||'dark');
  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('jarvis-theme',theme);},[theme]);
  useEffect(()=>{const f=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();O(v=>!v);}if(e.key==='Escape')O(false);};window.addEventListener('keydown',f);return()=>window.removeEventListener('keydown',f);},[]);
- const items=[['01','JARVIS AI','chat'],['02','Calendar / Agenda','calendar'],['03','ARC Audio','music'],['04','Operations','operations'],['05','Language Lab','learn'],['06','Focus','focus'],['07','TEC HUB / MiTec','tec']];
+ const items=[['01','JARVIS AI','chat'],['02','Calendar / Agenda','calendar'],['03','ARC Audio','music'],['04','Operations','operations'],['05','Language Lab','learn'],['06','Focus','focus'],['07','TEC HUB / MiTec','tec'],['08','Study Command','study']];
  return <><div className="command-deck"><div><small>STARK-INSPIRED INTERFACE</small><strong>ARC COMMAND CENTER</strong></div><button onClick={()=>{Q('');O(true);}}>{lang==='es'?'Comandos':'Commands'} · ⌘ K</button><button onClick={()=>T(theme==='dark'?'light':'dark')}>{theme==='dark'?'Light':'Dark'}</button></div>
  {open&&<div className="command-overlay" onClick={()=>O(false)}><section role="dialog" aria-modal="true" aria-label="Command center" className="command-modal" onClick={e=>e.stopPropagation()}><div className="bar"><input autoFocus value={query} onChange={e=>Q(e.target.value)} placeholder={lang==='es'?'Buscar módulo…':'Search modules…'}/><button onClick={()=>O(false)}>×</button></div>{items.filter(x=>x[1].toLowerCase().includes(query.toLowerCase())).map(([n,label,id])=><button key={id} className="command-item" onClick={()=>{O(false);document.getElementById(id)?.scrollIntoView({behavior:'smooth'});}}><small>{n}</small>{label}<span>↗</span></button>)}</section></div>}</>;
 }
 
+function AcademicPlanner({userId}:{userId:string}){
+ const key='jarvis-study-'+userId;
+ type Task={id:string;title:string;subject:string;date:string;done:boolean};
+ const [tasks,T]=useState<Task[]>(()=>{try{const x=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(x)?x:[]}catch{return []}});
+ const [title,A]=useState(''),[subject,B]=useState(''),[date,D]=useState(iso(new Date()));
+ const [current,C]=useState(80),[weight,W]=useState(30),[target,G]=useState(95);
+ useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(tasks))}catch{}},[tasks,key]);
+ const required=(target-current*(1-weight/100))/(weight/100);
+ const pending=tasks.filter(t=>!t.done).sort((a,b)=>a.date.localeCompare(b.date));
+ const today=iso(new Date());
+ return <GlassCard id="study" title="TEC · STUDY COMMAND" wide>
+ <div className="tec-stats"><div><small>Pendientes</small><h2>{pending.length}</h2></div><div><small>Vencidos</small><h2>{pending.filter(t=>t.date<today).length}</h2></div><div><small>Completados</small><h2>{tasks.filter(t=>t.done).length}</h2></div></div>
+ <form className="bar" onSubmit={e=>{e.preventDefault();if(!title.trim()||!subject.trim()||!date)return;T([...tasks,{id:crypto.randomUUID(),title:title.trim(),subject:subject.trim(),date,done:false}]);A('');}}><input required placeholder="Entrega o examen" value={title} onChange={e=>A(e.target.value)}/><input required placeholder="Materia" value={subject} onChange={e=>B(e.target.value)}/><input required aria-label="Fecha límite" type="date" value={date} onChange={e=>D(e.target.value)}/><button className="go">Agregar</button></form>
+ <ul>{[...tasks].sort((a,b)=>Number(a.done)-Number(b.done)||a.date.localeCompare(b.date)).map(t=><li key={t.id} className={t.done?'d':''}><input aria-label={'Completar '+t.title} type="checkbox" checked={t.done} onChange={()=>T(tasks.map(x=>x.id===t.id?{...x,done:!x.done}:x))}/><span>{t.subject} · {t.title}<small style={{display:'block'}}>{t.date}{!t.done&&t.date<today?' · Vencido':''}</small></span><button onClick={()=>T(tasks.filter(x=>x.id!==t.id))}>Eliminar</button></li>)}</ul>
+ <h3 style={{marginTop:24}}>Simulador de examen final</h3><div className="tec-stats"><label>Promedio previo<input type="number" min="0" max="100" value={current} onChange={e=>C(Math.max(0,Math.min(100,Number(e.target.value))))}/></label><label>Peso del examen (%)<input type="number" min="1" max="100" value={weight} onChange={e=>W(Math.max(1,Math.min(100,Number(e.target.value))))}/></label><label>Meta final<input type="number" min="0" max="100" value={target} onChange={e=>G(Math.max(0,Math.min(100,Number(e.target.value))))}/></label></div><p>Calificación necesaria: <strong>{Math.max(0,required).toFixed(2)}</strong> / 100 {required>100?'· Meta no alcanzable con este peso':''}</p><small>Modelo ponderado: el promedio previo representa todo lo evaluado antes del examen. Registro local, no sincronizado con Canvas.</small>
+ </GlassCard>;
+}
 function TecHub({userId}:{userId:string}){
  const key='jarvis-tec-'+userId;
  const [courses,C]=useState<{name:string;grade:number;credits:number}[]>(()=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}});
@@ -250,6 +267,7 @@ function Shell({ userId, managePassword, passwordSaved, passwordForm }: {
           <MissionList items={missions} load={loadMissions} />
           <CalendarCard events={localEvents} add={add} remove={remove} onGoogleEvents={setGoogleEvents} />
           <TecHub userId={userId} />
+          <AcademicPlanner userId={userId} />
           <Operations events={events} missions={missions} userId={userId} />
           <LanguageLab />
           <FocusCard />
