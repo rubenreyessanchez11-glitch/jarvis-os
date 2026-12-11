@@ -158,11 +158,28 @@ function CommandDeck(){
  const [theme,T]=useState(()=>localStorage.getItem('jarvis-theme')||'dark');
  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('jarvis-theme',theme);},[theme]);
  useEffect(()=>{const f=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();O(v=>!v);}if(e.key==='Escape')O(false);};window.addEventListener('keydown',f);return()=>window.removeEventListener('keydown',f);},[]);
- const items=[['01','JARVIS AI','chat'],['02','Calendar / Agenda','calendar'],['03','ARC Audio','music'],['04','Operations','operations'],['05','Language Lab','learn'],['06','Focus','focus']];
+ const items=[['01','JARVIS AI','chat'],['02','Calendar / Agenda','calendar'],['03','ARC Audio','music'],['04','Operations','operations'],['05','Language Lab','learn'],['06','Focus','focus'],['07','TEC HUB / MiTec','tec']];
  return <><div className="command-deck"><div><small>STARK-INSPIRED INTERFACE</small><strong>ARC COMMAND CENTER</strong></div><button onClick={()=>{Q('');O(true);}}>{lang==='es'?'Comandos':'Commands'} · ⌘ K</button><button onClick={()=>T(theme==='dark'?'light':'dark')}>{theme==='dark'?'Light':'Dark'}</button></div>
  {open&&<div className="command-overlay" onClick={()=>O(false)}><section role="dialog" aria-modal="true" aria-label="Command center" className="command-modal" onClick={e=>e.stopPropagation()}><div className="bar"><input autoFocus value={query} onChange={e=>Q(e.target.value)} placeholder={lang==='es'?'Buscar módulo…':'Search modules…'}/><button onClick={()=>O(false)}>×</button></div>{items.filter(x=>x[1].toLowerCase().includes(query.toLowerCase())).map(([n,label,id])=><button key={id} className="command-item" onClick={()=>{O(false);document.getElementById(id)?.scrollIntoView({behavior:'smooth'});}}><small>{n}</small>{label}<span>↗</span></button>)}</section></div>}</>;
 }
 
+function TecHub({userId}:{userId:string}){
+ const key='jarvis-tec-'+userId;
+ const [courses,C]=useState<{name:string;grade:number;credits:number}[]>(()=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}});
+ const [name,N]=useState(''),[grade,G]=useState(''),[credits,W]=useState('1');
+ const [goal,S]=useState(()=>Number(localStorage.getItem(key+'-goal')||95));
+ useEffect(()=>{localStorage.setItem(key,JSON.stringify(courses));localStorage.setItem(key+'-goal',String(goal));},[courses,goal,key]);
+ const weight=courses.reduce((s,c)=>s+c.credits,0);
+ const avg=weight?courses.reduce((s,c)=>s+c.grade*c.credits,0)/weight:null;
+ return <GlassCard id="tec" title="TEC HUB · ACADEMIC COMMAND" wide>
+ <div className="tec-banner"><small>PREPATEC / ACADEMIC SYSTEM</small><h3>Tu centro académico</h3><p>Portales institucionales y seguimiento personal.</p></div>
+ <div className="tec-links">{[['MiTec','Portal institucional','https://mitec.itesm.mx/'],['Canvas','Cursos y entregas','https://experiencia21.tec.mx/'],['Outlook','Correo institucional','https://outlook.office.com/mail/'],['Teams','Clases y comunicación','https://teams.microsoft.com/']].map(([n,d,u])=><a key={n} href={u} target="_blank" rel="noopener noreferrer"><strong>{n} ↗</strong><small>{d}</small></a>)}</div>
+ <h3>Academic performance</h3><div className="tec-stats"><div><small>Promedio registrado</small><h2>{avg===null?'—':avg.toFixed(2)}</h2></div><div><small>Meta personal</small><input aria-label="Meta de promedio" type="number" min="0" max="100" value={goal} onChange={e=>S(Math.max(0,Math.min(100,Number(e.target.value))))}/></div><div><small>Diferencia a la meta</small><h2>{avg===null?'—':(goal-avg).toFixed(2)}</h2></div></div>
+ <form className="bar" onSubmit={e=>{e.preventDefault();if(!name.trim()||grade===''||Number(grade)<0||Number(grade)>100||Number(credits)<=0)return;C([...courses,{name:name.trim(),grade:Number(grade),credits:Number(credits)}]);N('');G('');}}><input required placeholder="Materia" value={name} onChange={e=>N(e.target.value)}/><input required type="number" min="0" max="100" step=".01" placeholder="Calificación" value={grade} onChange={e=>G(e.target.value)}/><input required aria-label="Peso de materia" type="number" min="1" max="100" value={credits} onChange={e=>W(e.target.value)}/><button className="go">Agregar</button></form>
+ <ul>{courses.map((c,i)=><li key={i}><span>{c.name} · {c.grade} / 100</span><button onClick={()=>C(courses.filter((_,j)=>i!==j))}>Eliminar</button></li>)}</ul>
+ <small>Calificaciones manuales, guardadas en este navegador. No son registros oficiales del Tec. Los portales requieren tu sesión institucional.</small>
+ </GlassCard>;
+}
 function Shell({ userId, managePassword, passwordSaved, passwordForm }: {
   userId: string; managePassword: () => void; passwordSaved: boolean; passwordForm?: JSX.Element;
 }) {
@@ -232,6 +249,7 @@ function Shell({ userId, managePassword, passwordSaved, passwordForm }: {
           <ChatPanel events={events} missions={pendingMissions} planRequests={planRequests} userId={userId} />
           <MissionList items={missions} load={loadMissions} />
           <CalendarCard events={localEvents} add={add} remove={remove} onGoogleEvents={setGoogleEvents} />
+          <TecHub userId={userId} />
           <Operations events={events} missions={missions} userId={userId} />
           <LanguageLab />
           <FocusCard />
