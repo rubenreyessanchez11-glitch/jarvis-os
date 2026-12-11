@@ -34,6 +34,10 @@ export default function ChatPanel({ events, missions, planRequests, userId }: {
   const [conv, setConv] = useState<string | undefined>();
   const [listening, setListening] = useState(false);
   const [voice, setVoice] = useState(false);
+  const [autoSend, setAutoSend] = useState(true);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [voiceURI, setVoiceURI] = useState('');
+  const [rate, setRate] = useState(0.95);
   const [draft, setDraft] = useState<Draft>();
   const log = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLInputElement>(null);
@@ -58,10 +62,19 @@ export default function ChatPanel({ events, missions, planRequests, userId }: {
     synthesis?.cancel();
   }, [synthesis]);
 
-  const readReply = (reply: string) => {
-    if (!voiceEnabled.current || !synthesis) return;
+  useEffect(() => {
+    if (!synthesis) return;
+    const load = () => setVoices(synthesis.getVoices());
+    load(); synthesis.addEventListener('voiceschanged', load);
+    return () => synthesis.removeEventListener('voiceschanged', load);
+  }, [synthesis]);
+  const readReply = (reply: string, force = false) => {
+    if ((!voiceEnabled.current && !force) || !synthesis) return;
     const utterance = new SpeechSynthesisUtterance(reply);
     utterance.lang = locale;
+    utterance.rate = rate;
+    const selected = voices.find(v => v.voiceURI === voiceURI);
+    if (selected) utterance.voice = selected;
     synthesis.cancel();
     synthesis.speak(utterance);
   };
@@ -105,7 +118,7 @@ export default function ChatPanel({ events, missions, planRequests, userId }: {
     }
     synthesis?.cancel();
     const rec = new SR(); rec.lang = locale; rec.interimResults = false;
-    rec.onresult = (ev: any) => setText(ev.results[0][0].transcript);
+    rec.onresult = (ev: any) => { const spoken = String(ev.results[0][0].transcript); if (autoSend && !busy) { voiceEnabled.current = true; setVoice(true); void send(spoken); } else setText(spoken); };
     rec.onend = () => { recognition.current = undefined; setListening(false); };
     rec.onerror = () => setErr(t('micError'));
     try {
@@ -127,6 +140,17 @@ export default function ChatPanel({ events, missions, planRequests, userId }: {
           <option value="compare">{t('compare')}</option>
         </select>
       </div>
+      <details style={{margin:'12px 0'}}>
+        <summary>ARC VOICE</summary>
+        <div className="bar" style={{flexWrap:'wrap',marginTop:8}}>
+          <label><input type="checkbox" checked={autoSend} onChange={e=>setAutoSend(e.target.checked)}/> {lang==='es'?'Enviar y responder al hablar':lang==='fr'?'Envoyer et répondre automatiquement':'Send and reply automatically'}</label>
+          {synthesis && <><select aria-label="Voice" value={voiceURI} onChange={e=>setVoiceURI(e.target.value)}><option value="">System voice</option>{voices.map(v=><option key={v.voiceURI} value={v.voiceURI}>{v.name} · {v.lang}</option>)}</select>
+          <label>Speed <input type="range" min="0.7" max="1.3" step="0.05" value={rate} onChange={e=>setRate(Number(e.target.value))}/></label>
+          <button onClick={()=>readReply(lang==='es'?'Sistemas operativos. Estoy a tu servicio.':lang==='fr'?'Systèmes opérationnels.':'Systems online. At your service.',true)}>Test voice</button>
+          <button onClick={()=>synthesis.cancel()}>Stop audio</button></>}
+        </div>
+        {!SR && <p>{lang==='es'?'Reconocimiento no disponible. Usa el dictado del teclado.':'Speech recognition unavailable. Use keyboard dictation.'}</p>}
+      </details>
       {mode === 'planner' && <p className="planner-context">{t('plannerContext')}</p>}
       <div className="chips">{['c1', 'c2', 'c3', 'c4', 'c5'].map(k => <button key={k} onClick={() => void send(t(k))}>{t(k)}</button>)}</div>
       <div id="log" ref={log} role="log" aria-live="polite">
@@ -149,7 +173,7 @@ export default function ChatPanel({ events, missions, planRequests, userId }: {
       <div className="bar">
         <input ref={composer} type="text" value={text} placeholder={t('placeholder')} aria-label={t('placeholder')}
           onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && void send()} />
-        {SR && <button type="button" aria-pressed={listening} onClick={mic}>{listening ? t('stop') : t('mic')}</button>}
+        {SR && <button type="button" disabled={busy} aria-pressed={listening} onClick={mic}>{listening ? t('stop') : t('mic')}</button>}
         {synthesis && <button type="button" aria-pressed={voice} className={voice ? 'on' : ''} onClick={() => {
           voiceEnabled.current = !voice;
           setVoice(!voice);
