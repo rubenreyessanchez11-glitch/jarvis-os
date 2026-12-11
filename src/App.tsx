@@ -98,6 +98,31 @@ function SignIn() {
   );
 }
 
+
+function MusicCenter() {
+ const {lang}=useI18n();
+ const tr=(es:string,en:string,fr:string)=>lang==='es'?es:lang==='fr'?fr:en;
+ const [q,Q]=useState(''),[url,U]=useState(''),[src,S]=useState(''),[playing,P]=useState(false),[error,E]=useState('');
+ const [seconds,T]=useState(1500),[end,D]=useState<number|null>(null);
+ useEffect(()=>{if(end===null)return;const tick=()=>{const n=Math.max(0,Math.ceil((end-Date.now())/1000));T(n);if(!n)D(null);};tick();const id=window.setInterval(tick,250);return()=>window.clearInterval(id);},[end]);
+ useEffect(()=>()=>{if(src.startsWith('blob:'))URL.revokeObjectURL(src);},[src]);
+ const load=(s:string)=>{P(false);E('');S(s);};
+ const search=encodeURIComponent(q.trim()||'focus music');
+ return <GlassCard id="music" title="JARVIS · ARC AUDIO" wide>
+ <div style={{display:'grid',gap:16,padding:8}}>
+ <div style={{display:'flex',alignItems:'center',gap:16,flexWrap:'wrap'}}><div style={{width:80,height:80,borderRadius:20,background:'radial-gradient(circle,#176581,#081521 75%)',border:'1px solid #3aa9ce',display:'grid',placeItems:'center',fontSize:36}}>♫</div><div style={{flex:1}}><small style={{letterSpacing:3,color:'#69c9e9'}}>ARC AUDIO</small><h3>{tr('Tu espacio sonoro','Your sound space','Votre espace sonore')}</h3><small>{playing?'PLAYING':'STANDBY'}</small></div><div aria-hidden="true" style={{display:'flex',alignItems:'center',gap:4,height:44}}>{[12,28,18,38,24,42,15,32,20].map((h,i)=><span key={i} style={{width:4,height:playing?h:5,background:'#64d8ff',borderRadius:4}}/>)}</div></div>
+ <input aria-label="Music search" placeholder={tr('Artista, álbum o canción','Artist, album or track','Artiste, album ou titre')} value={q} onChange={e=>Q(e.target.value)}/>
+ <div className="bar" style={{flexWrap:'wrap'}}>{[['Qobuz','https://play.qobuz.com/search/'+search],['Apple Music','https://music.apple.com/mx/search?term='+search],['Spotify','https://open.spotify.com/search/'+search]].map(([name,href])=><a key={name} href={href} target="_blank" rel="noopener noreferrer" style={{padding:'10px 14px',border:'1px solid #39738b',borderRadius:12,color:'inherit',textDecoration:'none'}}>{name} ↗</a>)}</div>
+ <div className="bar" style={{flexWrap:'wrap'}}>{['Focus','90s','Rock','Regional mexicano','Jazz'].map(x=><button key={x} onClick={()=>Q(x)}>{x}</button>)}</div>
+ <label>{tr('Archivo de audio local','Local audio file','Fichier audio local')} <input type="file" accept="audio/*" onChange={e=>{const f=e.target.files?.[0];if(f)load(URL.createObjectURL(f));}}/></label>
+ <form className="bar" onSubmit={e=>{e.preventDefault();try{const u=new URL(url);if(u.protocol!=='https:')throw Error();load(u.href);}catch{E('HTTPS audio URL required');}}}><input aria-label="Audio URL" placeholder="https://… (MP3 / radio)" value={url} onChange={e=>U(e.target.value)}/><button type="submit">{tr('Cargar','Load','Charger')}</button></form>
+ {src&&<audio key={src} controls preload="none" src={src} style={{width:'100%'}} onPlay={()=>P(true)} onPause={()=>P(false)} onEnded={()=>P(false)} onError={()=>{P(false);E(tr('Audio no disponible','Audio unavailable','Audio indisponible'));}}/>}
+ {error&&<p role="alert">{error}</p>}
+ <small>{tr('Las plataformas se abren externamente. Los archivos y radios compatibles se reproducen aquí.','Platforms open externally. Compatible files and streams play here.','Les plateformes ouvrent séparément. Les fichiers et flux compatibles sont lus ici.')}</small>
+ <div style={{borderTop:'1px solid #39738b',paddingTop:16,display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}><div style={{flex:1}}><small>FOCUS SESSION</small><div style={{fontSize:32,fontVariantNumeric:'tabular-nums'}}>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</div></div>{[25,50].map(m=><button key={m} onClick={()=>{D(null);T(m*60);}}>{m} min</button>)}<button className="go" onClick={()=>{if(end!==null){T(Math.max(0,Math.ceil((end-Date.now())/1000)));D(null);}else D(Date.now()+(seconds||1500)*1000);}}>{end!==null?tr('Pausa','Pause','Pause'):tr('Iniciar','Start','Démarrer')}</button></div>
+ </div></GlassCard>;
+}
+
 function Shell({ userId, managePassword, passwordSaved, passwordForm }: {
   userId: string; managePassword: () => void; passwordSaved: boolean; passwordForm?: JSX.Element;
 }) {
@@ -166,6 +191,7 @@ function Shell({ userId, managePassword, passwordSaved, passwordForm }: {
           <CalendarCard events={events} add={add} remove={remove} />
           <LanguageLab />
           <FocusCard />
+          <MusicCenter />
           <DeviceBatteryCard userId={userId} />
         </div>
       </main>
