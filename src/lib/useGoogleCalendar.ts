@@ -3,6 +3,8 @@ import {
   calendarClientId, calendarScope, CalendarRequestError, googleOAuth, listGoogleEvents, type GoogleEvent,
 } from './googleCalendar';
 
+const emptyEvents: GoogleEvent[] = [];
+
 export function useGoogleCalendar(from: string, to: string) {
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<{ token: string; expiry: number }>();
@@ -74,6 +76,6 @@ export function useGoogleCalendar(from: string, to: string) {
     setError('');
   };
   const refresh = () => { setError(''); setRevision(value => value + 1); };
-  const events = session && result?.token === session.token && result.from === from ? result.events : [];
+  const events = session && result?.token === session.token && result.from === from ? result.events : emptyEvents;
   return { enabled: Boolean(calendarClientId), ready, token: session?.token, events, error, connect, disconnect, refresh };
 }
