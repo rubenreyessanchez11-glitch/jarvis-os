@@ -124,6 +124,29 @@ function MusicCenter() {
  </div></GlassCard>;
 }
 
+
+function Operations({events,missions,userId}:{events:import('./lib/useEvents').EventRow[];missions:Mission[];userId:string}) {
+ const {locale}=useI18n();
+ const key='jarvis-ops-'+userId;
+ const [notes,N]=useState(()=>localStorage.getItem(key)||'');
+ const [accent,A]=useState(()=>localStorage.getItem(key+'-accent')||'#64d8ff');
+ const [saved,V]=useState(false);
+ const today=iso(new Date());
+ const upcoming=events.filter(e=>e.day>=today).slice(0,10);
+ const done=missions.filter(m=>m.done).length;
+ const brief=()=>{if(!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(upcoming.map(e=>e.day+' '+e.time+' '+e.title).join('. ')||'No upcoming events');u.lang=locale;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);};
+ return <GlassCard id="operations" title="ARC · OPERATIONS" wide>
+ <div style={{display:'grid',gap:16,borderTop:'2px solid '+accent,paddingTop:16}}>
+ <div style={{display:'flex',gap:24,flexWrap:'wrap'}}><div><small>AGENDA TODAY</small><h2>{events.filter(e=>e.day===today).length}</h2></div><div><small>MISSIONS COMPLETE</small><h2>{done}/{missions.length}</h2></div><div><small>COMPLETION</small><h2>{missions.length?Math.round(done/missions.length*100):0}%</h2></div></div>
+ <progress value={done} max={missions.length||1} style={{width:'100%',accentColor:accent}}/>
+ <h3>Upcoming agenda</h3>{upcoming.length?<ul>{upcoming.map(e=><li key={e.id}><span>{e.day} · {e.time||'All day'} · {e.title}</span></li>)}</ul>:<p>No upcoming events loaded.</p>}
+ <div className="bar"><button onClick={brief} disabled={!('speechSynthesis' in window)}>Read briefing</button><button onClick={()=>window.speechSynthesis?.cancel()}>Stop voice</button></div>
+ <h3>Personal notes · local device</h3><textarea aria-label="Personal notes" rows={5} value={notes} onChange={e=>{N(e.target.value);V(false);}}/><button onClick={()=>{localStorage.setItem(key,notes);V(true);}}>{saved?'Saved':'Save notes'}</button>
+ <label>ARC accent <input type="color" value={accent} onChange={e=>{A(e.target.value);localStorage.setItem(key+'-accent',e.target.value);}}/></label>
+ <div className="bar" style={{flexWrap:'wrap'}}>{[['Maps','https://maps.google.com'],['Weather','https://www.meteoblue.com'],['Calendar','https://calendar.google.com'],['Qobuz','https://play.qobuz.com']].map(([n,u])=><a key={n} href={u} target="_blank" rel="noopener noreferrer" style={{color:accent,padding:10}}>{n} ↗</a>)}</div>
+ </div></GlassCard>;
+}
+
 function Shell({ userId, managePassword, passwordSaved, passwordForm }: {
   userId: string; managePassword: () => void; passwordSaved: boolean; passwordForm?: JSX.Element;
 }) {
@@ -192,6 +215,7 @@ function Shell({ userId, managePassword, passwordSaved, passwordForm }: {
           <ChatPanel events={events} missions={pendingMissions} planRequests={planRequests} userId={userId} />
           <MissionList items={missions} load={loadMissions} />
           <CalendarCard events={localEvents} add={add} remove={remove} onGoogleEvents={setGoogleEvents} />
+          <Operations events={events} missions={missions} userId={userId} />
           <LanguageLab />
           <FocusCard />
           <MusicCenter />
