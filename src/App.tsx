@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { configured, supabase } from './lib/supabase';
 import { LangCtx, useI18n, type Lang } from './lib/i18n';
+import { eventStart, type GoogleEvent } from './lib/googleCalendar';
 import { useEvents } from './lib/useEvents';
 import { getConfiguredProviders } from './lib/api';
 import { iso } from './lib/date';
@@ -128,7 +129,9 @@ function Shell({ userId, managePassword, passwordSaved, passwordForm }: {
 }) {
   const { t, locale } = useI18n();
   const [now, setNow] = useState(new Date());
-  const { events, add, remove } = useEvents();
+  const { events: localEvents, add, remove } = useEvents();
+  const [googleEvents, setGoogleEvents] = useState<GoogleEvent[]>([]);
+  const events = [...localEvents, ...googleEvents.map(e => ({ id: 'google:' + e.id, ...eventStart(e), title: e.summary || 'Google Calendar', source: 'google' }))].sort((a,b) => (a.day+a.time).localeCompare(b.day+b.time));
   const [missions, setMissions] = useState<Mission[]>([]);
   const [planRequests, setPlanRequests] = useState(0);
   const [providers, setProviders] = useState<string[]>();
@@ -188,7 +191,7 @@ function Shell({ userId, managePassword, passwordSaved, passwordForm }: {
         <div className="grid">
           <ChatPanel events={events} missions={pendingMissions} planRequests={planRequests} userId={userId} />
           <MissionList items={missions} load={loadMissions} />
-          <CalendarCard events={events} add={add} remove={remove} />
+          <CalendarCard events={localEvents} add={add} remove={remove} onGoogleEvents={setGoogleEvents} />
           <LanguageLab />
           <FocusCard />
           <MusicCenter />
