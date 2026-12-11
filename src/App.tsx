@@ -158,11 +158,18 @@ function CommandDeck(){
  const [theme,T]=useState(()=>localStorage.getItem('jarvis-theme')||'dark');
  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('jarvis-theme',theme);},[theme]);
  useEffect(()=>{const f=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();O(v=>!v);}if(e.key==='Escape')O(false);};window.addEventListener('keydown',f);return()=>window.removeEventListener('keydown',f);},[]);
- const items=[['01','JARVIS AI','chat'],['02','Calendar / Agenda','calendar'],['03','ARC Audio','music'],['04','Operations','operations'],['05','Language Lab','learn'],['06','Focus','focus'],['07','TEC HUB / MiTec','tec'],['08','Study Command','study']];
+ const items=[['01','JARVIS AI','chat'],['02','Calendar / Agenda','calendar'],['03','ARC Audio','music'],['04','Operations','operations'],['05','Language Lab','learn'],['06','Focus','focus'],['07','TEC HUB / MiTec','tec'],['08','Study Command','study'],['09','Expedition / Travel','travel']];
  return <><div className="command-deck"><div><small>STARK-INSPIRED INTERFACE</small><strong>ARC COMMAND CENTER</strong></div><button onClick={()=>{Q('');O(true);}}>{lang==='es'?'Comandos':'Commands'} · ⌘ K</button><button onClick={()=>T(theme==='dark'?'light':'dark')}>{theme==='dark'?'Light':'Dark'}</button></div>
  {open&&<div className="command-overlay" onClick={()=>O(false)}><section role="dialog" aria-modal="true" aria-label="Command center" className="command-modal" onClick={e=>e.stopPropagation()}><div className="bar"><input autoFocus value={query} onChange={e=>Q(e.target.value)} placeholder={lang==='es'?'Buscar módulo…':'Search modules…'}/><button onClick={()=>O(false)}>×</button></div>{items.filter(x=>x[1].toLowerCase().includes(query.toLowerCase())).map(([n,label,id])=><button key={id} className="command-item" onClick={()=>{O(false);document.getElementById(id)?.scrollIntoView({behavior:'smooth'});}}><small>{n}</small>{label}<span>↗</span></button>)}</section></div>}</>;
 }
 
+function TravelDeck({userId}:{userId:string}){
+ const key='jarvis-travel-'+userId;
+ const [places,P]=useState<{name:string;done:boolean}[]>(()=>{try{const x=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(x)?x:[]}catch{return []}});
+ const [place,S]=useState('');
+ useEffect(()=>{localStorage.setItem(key,JSON.stringify(places));},[places,key]);
+ return <GlassCard id="travel" title="ARC · EXPEDITION" wide><p>Planeación de destinos y rutas.</p><form className="bar" onSubmit={e=>{e.preventDefault();if(place.trim()){P([...places,{name:place.trim(),done:false}]);S('');}}}><input placeholder="Destino o lugar" value={place} onChange={e=>S(e.target.value)}/><button className="go">Agregar destino</button></form><ul>{places.map((p,i)=><li key={i}><input type="checkbox" aria-label={'Visitado '+p.name} checked={p.done} onChange={()=>P(places.map((x,j)=>j===i?{...x,done:!x.done}:x))}/><span>{p.name}</span><a href={'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.name)} target="_blank" rel="noopener noreferrer">Ruta ↗</a><button onClick={()=>P(places.filter((_,j)=>i!==j))}>×</button></li>)}</ul><small>{places.filter(p=>p.done).length} / {places.length} visitados · Datos locales</small></GlassCard>;
+}
 function AcademicPlanner({userId}:{userId:string}){
  const key='jarvis-study-'+userId;
  type Task={id:string;title:string;subject:string;date:string;done:boolean};
@@ -268,6 +275,7 @@ function Shell({ userId, managePassword, passwordSaved, passwordForm }: {
           <CalendarCard events={localEvents} add={add} remove={remove} onGoogleEvents={setGoogleEvents} />
           <TecHub userId={userId} />
           <AcademicPlanner userId={userId} />
+          <TravelDeck userId={userId} />
           <Operations events={events} missions={missions} userId={userId} />
           <LanguageLab />
           <FocusCard />
