@@ -152,6 +152,17 @@ function Operations({events,missions,userId}:{events:import('./lib/useEvents').E
  </div></GlassCard>;
 }
 
+function CommandDeck(){
+ const {lang}=useI18n();
+ const [open,O]=useState(false),[query,Q]=useState('');
+ const [theme,T]=useState(()=>localStorage.getItem('jarvis-theme')||'dark');
+ useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('jarvis-theme',theme);},[theme]);
+ useEffect(()=>{const f=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();O(v=>!v);}if(e.key==='Escape')O(false);};window.addEventListener('keydown',f);return()=>window.removeEventListener('keydown',f);},[]);
+ const items=[['01','JARVIS AI','chat'],['02','Calendar / Agenda','calendar'],['03','ARC Audio','music'],['04','Operations','operations'],['05','Language Lab','learn'],['06','Focus','focus']];
+ return <><div className="command-deck"><div><small>STARK-INSPIRED INTERFACE</small><strong>ARC COMMAND CENTER</strong></div><button onClick={()=>{Q('');O(true);}}>{lang==='es'?'Comandos':'Commands'} · ⌘ K</button><button onClick={()=>T(theme==='dark'?'light':'dark')}>{theme==='dark'?'Light':'Dark'}</button></div>
+ {open&&<div className="command-overlay" onClick={()=>O(false)}><section role="dialog" aria-modal="true" aria-label="Command center" className="command-modal" onClick={e=>e.stopPropagation()}><div className="bar"><input autoFocus value={query} onChange={e=>Q(e.target.value)} placeholder={lang==='es'?'Buscar módulo…':'Search modules…'}/><button onClick={()=>O(false)}>×</button></div>{items.filter(x=>x[1].toLowerCase().includes(query.toLowerCase())).map(([n,label,id])=><button key={id} className="command-item" onClick={()=>{O(false);document.getElementById(id)?.scrollIntoView({behavior:'smooth'});}}><small>{n}</small>{label}<span>↗</span></button>)}</section></div>}</>;
+}
+
 function Shell({ userId, managePassword, passwordSaved, passwordForm }: {
   userId: string; managePassword: () => void; passwordSaved: boolean; passwordForm?: JSX.Element;
 }) {
@@ -187,6 +198,7 @@ function Shell({ userId, managePassword, passwordSaved, passwordForm }: {
     <>
       <main>
         <LangBar signOut managePassword={managePassword} />
+        <CommandDeck />
         {passwordForm}
         {passwordSaved && <p role="status">{t('passwordSaved')}</p>}
         <section className="hero hero--dashboard" id="home">
