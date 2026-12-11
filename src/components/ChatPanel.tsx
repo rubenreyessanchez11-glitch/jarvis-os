@@ -24,7 +24,9 @@ export default function ChatPanel({ events, missions, planRequests, userId }: {
   events: EventRow[]; missions: Mission[]; planRequests: number; userId: string;
 }) {
   const { t, lang, locale } = useI18n();
-  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const historyKey = 'jarvis-chat-history-'+userId;
+  const [msgs, setMsgs] = useState<Msg[]>(()=>{try { const v=JSON.parse(localStorage.getItem(historyKey)||'[]'); return Array.isArray(v)?v.filter(m=>m && ['user','assistant'].includes(m.role)&&typeof m.content==='string').slice(-40):[]; } catch {return [];}});
+  useEffect(()=>{try{localStorage.setItem(historyKey,JSON.stringify(msgs.slice(-40)));}catch{}},[msgs,historyKey]);
   const [provider, setProvider] = useState('auto');
   const [mode, setMode] = useState<(typeof MODES)[number]>('coder');
   const [text, setText] = useState('');
@@ -142,6 +144,12 @@ export default function ChatPanel({ events, missions, planRequests, userId }: {
       </div>
       <details style={{margin:'12px 0'}}>
         <summary>ARC VOICE</summary>
+        <div className="bar" style={{flexWrap:'wrap'}}>
+          <button disabled={busy} onClick={()=>{if(window.confirm(lang==='es'?'¿Borrar el historial local?':'Clear local history?')){setMsgs([]);setConv(undefined);setCmp(null);synthesis?.cancel();}}}>{lang==='es'?'Nueva conversación':'New conversation'}</button>
+          <button disabled={!msgs.length||!synthesis} onClick={()=>{const last=[...msgs].reverse().find(m=>m.role==='assistant');if(last)readReply(last.content,true);}}>{lang==='es'?'Repetir respuesta':'Repeat reply'}</button>
+          <button disabled={!msgs.length} onClick={()=>{const blob=new Blob([msgs.map(m=>m.role+': '+m.content).join('\n\n')],{type:'text/plain'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='jarvis-conversation.txt';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}}>{lang==='es'?'Exportar conversación':'Export conversation'}</button>
+        </div>
+        <small>{lang==='es'?'Historial reciente guardado en este navegador.':'Recent history stored in this browser.'}</small>
         <div className="bar" style={{flexWrap:'wrap',marginTop:8}}>
           <label><input type="checkbox" checked={autoSend} onChange={e=>setAutoSend(e.target.checked)}/> {lang==='es'?'Enviar y responder al hablar':lang==='fr'?'Envoyer et répondre automatiquement':'Send and reply automatically'}</label>
           {synthesis && <><select aria-label="Voice" value={voiceURI} onChange={e=>setVoiceURI(e.target.value)}><option value="">System voice</option>{voices.map(v=><option key={v.voiceURI} value={v.voiceURI}>{v.name} · {v.lang}</option>)}</select>
